@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CloudSail · 智能客服</title>
+<style>
+/* ===== RESET & BASE ===== */
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#ffffff;--fg:#111111;--muted:#888888;--border:#e0e0e0;
+  --card:#f7f7f7;--accent:#000000;--radius:14px;--shadow:0 1px 4px rgba(0,0,0,.06);
+  --font:'Segoe UI','PingFang SC','Microsoft YaHei','Helvetica Neue',sans-serif;
+  --transition:all .25s cubic-bezier(.4,0,.2,1);
+}
+html{font-size:19px;scroll-behavior:smooth}
+body{font-family:var(--font);background:var(--bg);color:var(--fg);
+  display:flex;height:100vh;overflow:hidden;transition:var(--transition)}
+
+/* ===== DARK MODE (not used — black-white minimalist stays light) ===== */
+
+/* ===== SIDEBAR ===== */
+.sidebar{
+  width:360px;min-width:360px;border-right:1px solid var(--border);
+  display:flex;flex-direction:column;background:var(--bg);z-index:10;
+  transition:var(--transition);
+}
+.sidebar-header{
+  padding:28px 24px 20px;display:flex;align-items:center;gap:12px;
+}
+.logo-icon{
+  width:36px;height:36px;border-radius:10px;background:var(--accent);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.logo-icon svg{width:20px;height:20px;fill:#fff}
+.logo-text{font-size:1.2rem;font-weight:700;letter-spacing:-.02em}
+.logo-sub{font-size:.82rem;color:var(--muted);margin-top:2px}
+
+.new-chat-btn{
+  margin:0 20px 16px;padding:12px 0;border:1.5px solid var(--border);
+  border-radius:var(--radius);background:transparent;cursor:pointer;
+  font-size:1rem;font-weight:600;color:var(--fg);transition:var(--transition);
+  display:flex;align-items:center;justify-content:center;gap:6px;
+}
+.new-chat-btn:hover{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.new-chat-btn svg{width:16px;height:16px;stroke:currentColor;fill:none}
+
+.history-label{
+  padding:0 24px;font-size:.82rem;text-transform:uppercase;letter-spacing:.08em;
+  color:var(--muted);margin-bottom:8px;
+}
+.history-list{flex:1;overflow-y:auto;padding:0 12px 20px}
+.history-item{
+  padding:10px 14px;border-radius:10px;cursor:pointer;
+  font-size:.95rem;color:var(--fg);white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;transition:var(--transition);margin-bottom:2px;
+}
+.history-item:hover{background:var(--card)}
+.history-item.active{background:var(--fg);color:var(--bg);font-weight:600}
+
+.sidebar-footer{
+  padding:16px 24px;border-top:1px solid var(--border);
+  display:flex;align-items:center;gap:10px;font-size:.92rem;color:var(--muted);
+}
+.avatar-sm{
+  width:30px;height:30px;border-radius:50%;background:var(--card);
+  border:1px solid var(--border);display:flex;align-items:center;
+  justify-content:center;font-size:.75rem;font-weight:700;color:var(--fg);
+}
+
+/* ===== MAIN ===== */
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+
+/* --- Top bar --- */
+.topbar{
+  height:56px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 24px;gap:12px;flex-shrink:0;
+}
+.menu-btn{display:none;background:none;border:none;cursor:pointer;padding:4px}
+.menu-btn svg{width:22px;height:22px;stroke:var(--fg);fill:none}
+.topbar-title{font-size:1.05rem;font-weight:600;flex:1}
+.topbar-tag{
+  font-size:.65rem;padding:3px 10px;border-radius:20px;
+  border:1px solid var(--border);color:var(--muted);
+}
+.lang-btn{
+  font-size:.72rem;padding:4px 12px;border-radius:20px;
+  border:1.5px solid var(--border);background:transparent;
+  color:var(--fg);cursor:pointer;font-weight:600;
+  font-family:var(--font);transition:var(--transition);
+}
+.lang-btn:hover{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+
+/* --- Chat area --- */
+.chat-area{flex:1;overflow-y:auto;padding:32px 0;display:flex;flex-direction:column;align-items:center}
+.chat-inner{width:100%;max-width:900px;padding:0 32px}
+
+/* Welcome */
+.welcome{text-align:center;padding:48px 0 36px}
+.welcome-icon{
+  width:64px;height:64px;border-radius:50%;background:var(--fg);
+  margin:0 auto 20px;display:flex;align-items:center;justify-content:center;
+}
+.welcome-icon svg{width:32px;height:32px;fill:#fff}
+.welcome h2{font-size:1.35rem;font-weight:700;margin-bottom:6px}
+.welcome p{color:var(--muted);font-size:.88rem;line-height:1.6}
+
+/* Quick actions */
+.quick-actions{
+  display:grid;grid-template-columns:1fr 1fr;gap:16px;
+  margin-bottom:32px;
+}
+.quick-card{
+  padding:20px 22px;border:1px solid var(--border);border-radius:var(--radius);
+  cursor:pointer;transition:var(--transition);background:var(--bg);
+}
+.quick-card:hover{border-color:var(--fg);box-shadow:var(--shadow)}
+.quick-card .qc-title{font-size:1rem;font-weight:600;margin-bottom:4px}
+.quick-card .qc-desc{font-size:.88rem;color:var(--muted);line-height:1.4}
+
+/* Messages */
+.msg-row{display:flex;gap:12px;margin-bottom:24px;animation:fadeUp .3s ease}
+.msg-row.user{flex-direction:row-reverse}
+.msg-avatar{
+  width:32px;height:32px;border-radius:50%;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;
+}
+.msg-row.bot .msg-avatar{background:var(--fg);color:#fff}
+.msg-row.user .msg-avatar{background:var(--card);border:1px solid var(--border);color:var(--fg)}
+.msg-bubble{
+  max-width:88%;padding:16px 22px;border-radius:var(--radius);
+  font-size:.95rem;line-height:1.8;
+}
+.msg-row.bot .msg-bubble{background:var(--card);color:var(--fg)}
+.msg-row.user .msg-bubble{background:var(--fg);color:#fff}
+
+/* Typing indicator — spinner */
+.typing-spinner{
+  display:flex;align-items:center;gap:8px;padding:4px 0;
+  font-size:.72rem;color:var(--muted);
+}
+.typing-spinner .spin{
+  width:12px;height:12px;border-radius:50%;
+  border:1.5px solid var(--border);border-top-color:var(--muted);
+  animation:spin .8s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes blink{0%,80%,100%{opacity:.3}40%{opacity:1}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.answer-block{font-size:.95rem;line-height:1.8}
+.typing-cursor{
+  display:inline;font-weight:300;color:var(--muted);
+  animation:cursorBlink .6s step-end infinite;
+}
+@keyframes cursorBlink{0%,100%{opacity:1}50%{opacity:0}}
+
+/* Workflow steps — plan style */
+.wf-wrap{margin-bottom:10px}
+.wf-steps{display:flex;flex-direction:column;gap:2px}
+.wf-step-row{
+  display:flex;align-items:center;gap:6px;min-height:22px;
+}
+.wf-icon{
+  width:14px;height:14px;flex-shrink:0;display:flex;
+  align-items:center;justify-content:center;
+}
+.wf-icon .spin{
+  width:12px;height:12px;border-radius:50%;
+  border:1.5px solid var(--border);border-top-color:#999;
+  animation:spin .8s linear infinite;
+}
+.wf-icon .check{
+  font-size:.7rem;color:#999;line-height:1;
+}
+.wf-label{
+  font-size:.72rem;color:#aaa;line-height:1.3;
+}
+.wf-label.done{color:#999}
+/* Detail toggle */
+.wf-detail-btn{
+  background:none;border:none;cursor:pointer;
+  font-size:.66rem;color:#bbb;font-family:var(--font);
+  padding:2px 0;display:inline-flex;align-items:center;gap:3px;
+  transition:color .2s;
+}
+.wf-detail-btn:hover{color:#888}
+.wf-detail-btn .tri{font-size:.5rem;transition:transform .2s;display:inline-block}
+.wf-detail-btn .tri.open{transform:rotate(90deg)}
+.wf-detail-body{
+  max-height:0;overflow:hidden;opacity:0;
+  transition:max-height .25s ease,opacity .2s ease;
+  font-size:.7rem;color:#bbb;line-height:1.5;
+  padding-left:24px;
+}
+.wf-detail-body.show{max-height:none;opacity:1;padding-top:4px;padding-bottom:4px}
+.wf-divider{width:100%;height:1px;background:var(--border);margin:2px 0 10px;opacity:.35}
+
+/* --- Input area --- */
+.input-area{
+  border-top:1px solid var(--border);padding:16px 24px;
+  display:flex;justify-content:center;flex-shrink:0;
+}
+.input-wrap{
+  width:100%;max-width:900px;display:flex;align-items:flex-end;gap:10px;
+  border:1.5px solid var(--border);border-radius:var(--radius);
+  padding:6px 6px 6px 18px;transition:var(--transition);background:var(--bg);
+}
+.input-wrap:focus-within{border-color:var(--fg);box-shadow:0 0 0 3px rgba(0,0,0,.06)}
+.input-wrap textarea{
+  flex:1;border:none;outline:none;resize:none;font-family:var(--font);
+  font-size:.9rem;line-height:1.5;max-height:120px;background:transparent;color:var(--fg);
+  padding:8px 0;
+}
+.input-wrap textarea::placeholder{color:var(--muted)}
+.send-btn{
+  width:40px;height:40px;border-radius:10px;border:none;
+  background:var(--fg);cursor:pointer;display:flex;align-items:center;
+  justify-content:center;flex-shrink:0;transition:var(--transition);
+}
+.send-btn:disabled{opacity:.25;cursor:default}
+.send-btn svg{width:18px;height:18px;fill:#fff}
+.footer-hint{text-align:center;padding:8px;font-size:.68rem;color:var(--muted)}
+
+/* ===== MOBILE ===== */
+@media(max-width:768px){
+  .sidebar{position:fixed;left:-380px;top:0;bottom:0;width:360px;
+    box-shadow:4px 0 24px rgba(0,0,0,.08);background:var(--bg)}
+  .sidebar.open{left:0}
+  .menu-btn{display:block}
+  .quick-actions{grid-template-columns:1fr}
+  .overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.2);z-index:9}
+  .overlay.show{display:block}
+}
+</style>
+</head>
+<body>
+
+<!-- Overlay for mobile sidebar -->
+<div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
+
+<!-- SIDEBAR -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <div class="logo-icon">
+      <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+    </div>
+    <div>
+      <div class="logo-text">CloudSail</div>
+      <div class="logo-sub">智能客服助手</div>
+    </div>
+  </div>
+  <button class="new-chat-btn" onclick="newChat()">
+    <svg viewBox="0 0 24 24" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    新对话
+  </button>
+  <div class="history-label">历史记录</div>
+  <div class="history-list" id="historyList"></div>
+  <div class="sidebar-footer">
+    <div class="avatar-sm">新</div>
+    <span>新员工</span>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<div class="main">
+  <div class="topbar">
+    <button class="menu-btn" onclick="toggleSidebar()">
+      <svg viewBox="0 0 24 24" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <div class="topbar-title" id="topbarTitle">云帆科技 · 新员工智能助手</div>
+    <span class="topbar-tag" id="topbarTag">AI 驱动</span>
+    <button class="lang-btn" id="langBtn" onclick="toggleLang()">EN</button>
+  </div>
+
+  <div class="chat-area" id="chatArea">
+    <div class="chat-inner" id="chatInner">
+      <!-- Welcome + Quick actions injected by JS -->
+    </div>
+  </div>
+
+  <div class="input-area">
+    <div class="input-wrap">
+      <textarea id="msgInput" rows="1" placeholder="输入你的问题…" onkeydown="handleKey(event)"></textarea>
+      <button class="send-btn" id="sendBtn" onclick="sendMessage()" disabled>
+        <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="footer-hint">基于云帆科技入职知识库 · 回答仅供参考，具体事务请联系 HR 或相关部门</div>
+</div>
+
+<script>
+// ===================== CONFIG =====================
+// 通过本地代理转发到 Dify，解决 CORS 问题
+// 启动方式：python server.py → 浏览器打开 http://localhost:8080/smart-agent.html
+const DIFY_API_BASE = '/api/v1';  // 本地代理路径，server.py 会转发到 https://api.dify.ai/v1
+const DIFY_API_KEY  = 'app-rNtF48XUdWxJkiUdb25HFbNt'; // ← 替换为你的 Dify App API Key
+
+// ===================== STATE =====================
+let conversations = JSON.parse(localStorage.getItem('cs_convs') || '[]');
+let activeConvId  = null;
+let difyConversationId = null;
+let isGenerating  = false;
+
+const chatInner   = document.getElementById('chatInner');
+const chatArea    = document.getElementById('chatArea');
+const msgInput    = document.getElementById('msgInput');
+const sendBtn     = document.getElementById('sendBtn');
+const historyList = document.getElementById('historyList');
+
+// ===================== I18N =====================
+let currentLang = localStorage.getItem('cs_lang') || 'zh';
+
+const i18n = {
+  zh: {
+    title: '云帆科技 · 新员工智能助手',
+    tag: 'AI 驱动',
+    langBtn: 'EN',
+    newChat: '新对话',
+    history: '历史记录',
+    user: '新员工',
+    welcomeH2: '你好，欢迎加入云帆科技',
+    welcomeP: '我是你的 AI 入职助手，基于公司知识库为你解答问题',
+    placeholder: '输入你的问题…',
+    footer: '基于云帆科技入职知识库 · 回答仅供参考，具体事务请联系 HR 或相关部门',
+    thinking: '思考中',
+    thinkSearch: '思考 / 检索中',
+    thinkDetail: '思考过程',
+    avatarUser: '我',
+    logoSub: '智能客服助手',
+    quickActions: [
+      { title:'🏢 入职流程', desc:'入职第一天首先要做什么？', q:'入职第一天首先要做什么？'},
+      { title:'🔧 IT 支持',  desc:'VPN 连接失败应该怎么处理？', q:'VPN 连接失败应该怎么处理？'},
+      { title:'📋 考勤制度', desc:'考勤迟到后应该怎么做？', q:'考勤迟到后应该怎么做？'},
+      { title:'💰 薪资福利', desc:'公司有哪些补贴？怎么领取或报销', q:'公司有哪些补贴？分别怎么领取或报销'},
+      { title:'📝 请假流程', desc:'正常请假与紧急病假怎么处理', q:'正常请假流程是什么？紧急病假怎么补办'},
+      { title:'🤝 协作沟通', desc:'正确的提问与求助顺序是什么', q:'工作遇到问题，正确的提问与求助顺序是什么'},
+    ],
+  },
+  en: {
+    title: 'CloudSail · New Employee Assistant',
+    tag: 'AI Powered',
+    langBtn: '中文',
+    newChat: 'New Chat',
+    history: 'History',
+    user: 'New Employee',
+    welcomeH2: 'Welcome to CloudSail Technology',
+    welcomeP: 'I am your AI onboarding assistant, here to answer questions based on the company knowledge base',
+    placeholder: 'Type your question…',
+    footer: 'Based on CloudSail onboarding knowledge base · For reference only, please contact HR for specific matters',
+    thinking: 'Thinking',
+    thinkSearch: 'Thinking / Searching',
+    thinkDetail: 'Thinking Process',
+    avatarUser: 'Me',
+    logoSub: 'Smart Assistant',
+    quickActions: [
+      { title:'🏢 Onboarding', desc:'What should I do first on my first day?', q:'What should I do first on my first day at work?'},
+      { title:'🔧 IT Support',  desc:'How to fix VPN connection failure?', q:'What should I do if VPN connection fails?'},
+      { title:'📋 Attendance', desc:'What to do if I am late?', q:'What should I do after being late for attendance?'},
+      { title:'💰 Compensation', desc:'What allowances are available?', q:'What allowances does the company offer? How to claim them?'},
+      { title:'📝 Leave Policy', desc:'Normal leave and emergency sick leave', q:'What is the normal leave process? How to handle emergency sick leave?'},
+      { title:'🤝 Collaboration', desc:'Proper order for asking questions', q:'What is the correct order for asking questions and seeking help at work?'},
+    ],
+  }
+};
+
+function t(key) { return i18n[currentLang][key] || key; }
+
+function toggleLang() {
+  currentLang = currentLang === 'zh' ? 'en' : 'zh';
+  localStorage.setItem('cs_lang', currentLang);
+  applyLang();
+  if (!activeConvId) showWelcome();
+}
+
+function applyLang() {
+  document.getElementById('topbarTitle').textContent = t('title');
+  document.getElementById('topbarTag').textContent = t('tag');
+  document.getElementById('langBtn').textContent = t('langBtn');
+  document.getElementById('msgInput').placeholder = t('placeholder');
+  document.querySelector('.footer-hint').textContent = t('footer');
+  document.querySelector('.logo-sub').textContent = t('logoSub');
+  document.querySelector('.new-chat-btn').innerHTML =
+    `<svg viewBox="0 0 24 24" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>${t('newChat')}`;
+  document.querySelector('.history-label').textContent = t('history');
+  const footerUser = document.querySelector('.sidebar-footer span');
+  if (footerUser) footerUser.textContent = t('user');
+  const avatarSm = document.querySelector('.avatar-sm');
+  if (avatarSm) avatarSm.textContent = currentLang === 'zh' ? '新' : 'N';
+}
+
+// ===================== INIT =====================
+function init() {
+  applyLang();
+  renderHistory();
+  if (conversations.length > 0) {
+    loadConversation(conversations[0].id);
+  } else {
+    showWelcome();
+  }
+  msgInput.addEventListener('input', autoResize);
+  msgInput.addEventListener('input', () => {
+    sendBtn.disabled = !msgInput.value.trim() || isGenerating;
+  });
+}
+
+// ===================== WELCOME SCREEN =====================
+function showWelcome() {
+  const qa = t('quickActions');
+  chatInner.innerHTML = `
+    <div class="welcome">
+      <div class="welcome-icon">
+        <svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/></svg>
+      </div>
+      <h2>${t('welcomeH2')}</h2>
+      <p>${t('welcomeP')}</p>
+    </div>
+    <div class="quick-actions">
+      ${qa.map(a => `
+        <div class="quick-card" onclick="askQuick('${a.q.replace(/'/g,"\\'")}')">
+          <div class="qc-title">${a.title}</div>
+          <div class="qc-desc">${a.desc}</div>
+        </div>`).join('')}
+    </div>`;
+}
+
+// ===================== ASK QUICK =====================
+function askQuick(question) {
+  msgInput.value = question;
+  sendBtn.disabled = false;
+  sendMessage();
+}
+
+// ===================== SIDEBAR =====================
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('overlay').classList.toggle('show');
+}
+
+function renderHistory() {
+  historyList.innerHTML = conversations.map(c => `
+    <div class="history-item ${c.id === activeConvId ? 'active' : ''}"
+         onclick="loadConversation('${c.id}')">
+      ${c.title}
+    </div>`).join('');
+}
+
+function saveConversations() {
+  localStorage.setItem('cs_convs', JSON.stringify(conversations));
+}
+
+// ===================== NEW CHAT =====================
+function newChat() {
+  activeConvId = null;
+  difyConversationId = null;
+  showWelcome();
+  renderHistory();
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('overlay').classList.remove('show');
+}
+
+// ===================== LOAD CONVERSATION =====================
+function loadConversation(id) {
+  const conv = conversations.find(c => c.id === id);
+  if (!conv) return;
+  activeConvId = id;
+  difyConversationId = conv.difyConvId || null;
+  chatInner.innerHTML = '';
+  conv.messages.forEach(m => appendMessage(m.role, m.content, false));
+  renderHistory();
+  scrollBottom();
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('overlay').classList.remove('show');
+}
+
+// ===================== APPEND MESSAGE =====================
+function appendMessage(role, content, animate = true) {
+  const row = document.createElement('div');
+  row.className = `msg-row ${role}`;
+  if (!animate) row.style.animation = 'none';
+  const avatarLabel = role === 'bot' ? 'AI' : t('avatarUser');
+  row.innerHTML = `
+    <div class="msg-avatar">${avatarLabel}</div>
+    <div class="msg-bubble">${role === 'bot' ? formatBotContent(content) : formatContent(content)}</div>`;
+  chatInner.appendChild(row);
+  scrollBottom();
+  return row;
+}
+
+function formatContent(text) {
+  return text
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/\n/g,'<br>')
+    .replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')
+    .replace(/【(.*?)】/g,'<span style="color:var(--muted);font-size:.82rem">【$1】</span>');
+}
+
+function cleanAnswer(text) {
+  return text
+    .replace(/根据检索到的上下文[，,]?\s*/g, '')
+    .replace(/当前知识库无法确认[^。！？\n]*[。！？]\s*/g, '')
+    .replace(/当前知识库中?没有[^。！？\n]*[。！？]\s*/g, '')
+    .replace(/然而[，,]?\s*检索上下文中没有明确[^。！？\n]*[。！？]\s*/g, '')
+    .replace(/但是[，,]?\s*检索上下文中没有[^。！？\n]*[。！？]\s*/g, '')
+    .replace(/关于[^，,。]*[，,]\s*当前知识库中没有明确说明[^。！？\n]*[。！？]\s*/g, '')
+    .replace(/【[数据]*来源[：:][^】]*】/g, '')
+    .trim()
+    .replace(/\n{3,}/g, '\n\n');
+}
+
+function formatBotContent(text) {
+  const { steps, details, answer } = parseStored(text);
+  const cleaned = cleanAnswer(answer);
+  let html = '';
+  if (steps.length) {
+    const detailId = 'wd_' + Date.now() + Math.random().toString(36).slice(2,5);
+    html += `<div class="wf-wrap"><div class="wf-steps">`;
+    steps.forEach(s => {
+      html += `<div class="wf-step-row"><span class="wf-icon"><span class="check">✓</span></span><span class="wf-label done">${s}</span></div>`;
+    });
+    html += `</div>`;
+    if (details) {
+      html += `<button class="wf-detail-btn" onclick="toggleDetail('${detailId}',this)"><span class="tri">▶</span>${t('thinkDetail')}</button>`;
+      html += `<div class="wf-detail-body" id="${detailId}">${formatContent(details)}</div>`;
+    }
+    html += `</div><div class="wf-divider"></div>`;
+  }
+  html += `<div class="answer-block">${formatContent(cleaned)}</div>`;
+  return html;
+}
+
+function parseStored(text) {
+  const thinkRegex = /<think>([\s\S]*?)<\/think>/i;
+  const match = text.match(thinkRegex);
+  if (match) {
+    const raw = match[1].trim();
+    let answer = text.replace(thinkRegex, '').trim();
+    const lines = raw.split('\n').map(s => s.replace(/…$/, '').trim()).filter(Boolean);
+    const sep = lines.findIndex(l => l === '---');
+    let steps, details;
+    if (sep !== -1) {
+      steps = lines.slice(0, sep);
+      details = lines.slice(sep + 1).join('\n');
+    } else {
+      steps = lines;
+      details = '';
+    }
+    const cidx = answer.search(/[\u4e00-\u9fff]/);
+    if (cidx === -1) {
+      if (answer.trim()) details += (details ? '\n' : '') + answer.trim();
+      answer = '';
+    } else if (cidx > 0) {
+      const pre = answer.slice(0, cidx);
+      if (pre.trim()) details += (details ? '\n' : '') + pre.trim();
+      answer = answer.slice(cidx);
+    }
+    return { steps, details, answer: answer || text };
+  }
+  return { steps: [], details: '', answer: text };
+}
+
+function toggleDetail(id, btn) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.toggle('show');
+  const tri = btn.querySelector('.tri');
+  if (tri) tri.classList.toggle('open');
+}
+
+// ===================== TYPING INDICATOR =====================
+function showTyping() {
+  const row = document.createElement('div');
+  row.className = 'msg-row bot';
+  row.id = 'typingRow';
+  row.innerHTML = `
+    <div class="msg-avatar">AI</div>
+    <div class="typing-spinner"><span class="spin"></span>${t('thinking')}</div>`;
+  chatInner.appendChild(row);
+  scrollBottom();
+}
+function removeTyping() {
+  const el = document.getElementById('typingRow');
+  if (el) el.remove();
+}
+
+// ===================== SEND MESSAGE (Dify API) =====================
+async function sendMessage() {
+  const text = msgInput.value.trim();
+  if (!text || isGenerating) return;
+  isGenerating = true;
+  sendBtn.disabled = true;
+  msgInput.value = '';
+  autoResize();
+
+  // Create conversation if needed
+  if (!activeConvId) {
+    const id = 'conv_' + Date.now();
+    const conv = {
+      id, title: text.slice(0, 24) + (text.length > 24 ? '…' : ''),
+      difyConvId: null, messages: []
+    };
+    conversations.unshift(conv);
+    activeConvId = id;
+    chatInner.innerHTML = '';
+  }
+
+  const conv = conversations.find(c => c.id === activeConvId);
+  conv.messages.push({ role: 'user', content: text });
+  appendMessage('user', text);
+  showTyping();
+  saveConversations();
+  renderHistory();
+
+  try {
+    const answer = await callDifyStreaming(text, conv);
+    removeTyping();
+    conv.messages.push({ role: 'bot', content: answer });
+  } catch (err) {
+    removeTyping();
+    const errMsg = (currentLang === 'zh' ? '抱歉，连接出现问题：' : 'Connection error: ') + err.message + (currentLang === 'zh' ? '\n请检查 API Key 配置或网络连接。' : '\nPlease check API Key or network connection.');
+    appendMessage('bot', errMsg);
+    conv.messages.push({ role: 'bot', content: errMsg });
+  }
+
+  saveConversations();
+  isGenerating = false;
+  sendBtn.disabled = !msgInput.value.trim();
+}
+
+// ===================== DIFY STREAMING API =====================
+// Chatbot 端点 /chat-messages，支持 workflow 混合事件流
+
+function getUserId() {
+  let uid = localStorage.getItem('cs_uid');
+  if (!uid) { uid = Math.random().toString(36).slice(2, 10); localStorage.setItem('cs_uid', uid); }
+  return 'employee-' + uid;
+}
+
+const STEP_MAP_ZH = {
+  'llm':'意图理解','knowledge_retrieval':'知识检索','retrieval':'知识检索',
+  'answer':'生成回答','end':'生成回答','code':'代码执行',
+  'if_else':'条件判断','template_transform':'模板转换',
+  'question_classifier':'问题分类','http_request':'接口调用',
+};
+const STEP_MAP_EN = {
+  'llm':'Understanding','knowledge_retrieval':'Retrieving','retrieval':'Retrieving',
+  'answer':'Generating','end':'Generating','code':'Executing',
+  'if_else':'Routing','template_transform':'Transforming',
+  'question_classifier':'Classifying','http_request':'API Call',
+};
+function shortenStep(title, nodeType) {
+  const map = currentLang === 'zh' ? STEP_MAP_ZH : STEP_MAP_EN;
+  if (map[nodeType]) return map[nodeType];
+  const lo = title.toLowerCase();
+  if (lo.includes('retriev') || lo.includes('检索') || lo.includes('知识')) return currentLang === 'zh' ? '知识检索' : 'Retrieving';
+  if (lo.includes('rewrite') || lo.includes('改写') || lo.includes('理解')) return currentLang === 'zh' ? '意图理解' : 'Understanding';
+  if (lo.includes('answer') || lo.includes('回答') || lo.includes('生成') || lo.includes('输出')) return currentLang === 'zh' ? '生成回答' : 'Generating';
+  if (lo.includes('classif') || lo.includes('分类') || lo.includes('判断')) return currentLang === 'zh' ? '问题分类' : 'Classifying';
+  if (lo.includes('条件') || lo.includes('分支') || lo.includes('if') || lo.includes('route') || lo.includes('branch')) return currentLang === 'zh' ? '条件分支' : 'Routing';
+  if (lo.includes('think') || lo.includes('思考')) return currentLang === 'zh' ? '深度思考' : 'Deep Thinking';
+  if (currentLang === 'en' && /[\u4e00-\u9fff]/.test(title)) {
+    if (title.includes('输入')) return 'Input';
+    return 'Processing';
+  }
+  if (title.length > 8) return title.slice(0, 8);
+  return title;
+}
+
+async function callDifyStreaming(query, conv) {
+  const body = {
+    inputs: { department: 'Sales' },
+    query: currentLang === 'en' ? query + '\n\n(Please respond in English)' : query,
+    response_mode: 'streaming',
+    conversation_id: conv.difyConvId || '',
+    user: getUserId(),
+  };
+
+  const resp = await fetch(`${DIFY_API_BASE}/chat-messages`, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${DIFY_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(body),
+  });
+
+  if (!resp.ok) {
+    const errText = await resp.text();
+    throw new Error(`HTTP ${resp.status}: ${errText.slice(0, 200)}`);
+  }
+
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let rawText = '';
+  let stepsList = [];
+  let thinkingDetail = '';
+  let buffer = '';
+  let workflowError = '';
+
+  removeTyping();
+
+  const row = document.createElement('div');
+  row.className = 'msg-row bot';
+  row.innerHTML = `<div class="msg-avatar">AI</div><div class="msg-bubble"><div class="typing-spinner"><span class="spin"></span>${t('thinking')}</div></div>`;
+  chatInner.appendChild(row);
+  const bubbleEl = row.querySelector('.msg-bubble');
+
+  function renderSteps() {
+    let html = '<div class="wf-wrap"><div class="wf-steps">';
+    stepsList.forEach((s, i) => {
+      const last = i === stepsList.length - 1;
+      const icon = last ? '<span class="spin"></span>' : '<span class="check">✓</span>';
+      html += `<div class="wf-step-row"><span class="wf-icon">${icon}</span><span class="wf-label${last ? '' : ' done'}">${s}</span></div>`;
+    });
+    if (!stepsList.length) {
+      html += `<div class="wf-step-row"><span class="wf-icon"><span class="spin"></span></span><span class="wf-label">${t('thinkSearch')}</span></div>`;
+    }
+    html += '</div></div>';
+    bubbleEl.innerHTML = html;
+    scrollBottom();
+  }
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() || '';
+
+    for (const line of lines) {
+      if (!line.startsWith('data:')) continue;
+      const jsonStr = line.slice(5).trim();
+      if (!jsonStr || jsonStr === '[DONE]') continue;
+      try {
+        const data = JSON.parse(jsonStr);
+
+        if (data.conversation_id && !conv.difyConvId) {
+          conv.difyConvId = data.conversation_id;
+          difyConversationId = data.conversation_id;
+          saveConversations();
+        }
+
+        if (data.event === 'agent_thought') {
+          const thought = data.thought || '';
+          if (thought) {
+            const deepLabel = currentLang === 'zh' ? '深度思考' : 'Deep Thinking';
+            if (!stepsList.includes(deepLabel)) stepsList.push(deepLabel);
+            thinkingDetail += (thinkingDetail ? '\n' : '') + thought;
+            renderSteps();
+          }
+        }
+
+        if (data.event === 'node_started' && data.data) {
+          const title = data.data.title || '';
+          const type = data.data.node_type || '';
+          if (title === '用户输入' || type === 'start') { /* skip */ }
+          else {
+            const label = shortenStep(title, type);
+            if (label && !stepsList.includes(label)) {
+              stepsList.push(label);
+              renderSteps();
+            }
+          }
+        }
+
+        if (data.event === 'message' || data.event === 'agent_message') {
+          const chunk = data.answer || '';
+          rawText += chunk;
+          renderSteps();
+        }
+
+        if (data.event === 'text_chunk') {
+          const chunk = (data.data && data.data.text) || '';
+          rawText += chunk;
+          renderSteps();
+        }
+
+        if (data.event === 'node_finished' && data.data) {
+          if (data.data.status === 'failed' && data.data.error) {
+            workflowError = data.data.error;
+          }
+        }
+
+        if (data.event === 'workflow_finished' && data.data) {
+          if (data.data.status === 'failed' && data.data.error) {
+            workflowError = data.data.error;
+          }
+        }
+
+        if (data.event === 'message_end') {
+          if (data.metadata && data.metadata.retriever_resources) {
+            const sources = data.metadata.retriever_resources
+              .map(r => r.document_name || r.dataset_name).filter(Boolean);
+            if (sources.length) {
+              const unique = [...new Set(sources)];
+              rawText += '\n\n【来源：' + unique.join('、') + '】';
+            }
+          }
+        }
+      } catch(e) { /* skip malformed JSON */ }
+    }
+  }
+
+  // === Post-stream: single-pass processing of rawText ===
+  let fullAnswer = rawText;
+  console.log('[DEBUG] rawText length:', rawText.length, 'first 100:', rawText.slice(0,100));
+
+  // Extract <think> blocks using indexOf for reliability
+  const lc = fullAnswer.toLowerCase();
+  const openTag = lc.indexOf('<think>');
+  const closeTag = lc.indexOf('</think>');
+  console.log('[DEBUG] openTag:', openTag, 'closeTag:', closeTag);
+  if (openTag !== -1 && closeTag !== -1 && closeTag > openTag) {
+    const thinkContent = fullAnswer.slice(openTag + 7, closeTag).trim();
+    thinkingDetail += (thinkingDetail ? '\n' : '') + thinkContent;
+    fullAnswer = fullAnswer.slice(0, openTag) + fullAnswer.slice(closeTag + 8);
+    const deepLabel = currentLang === 'zh' ? '深度思考' : 'Deep Thinking';
+    if (!stepsList.includes(deepLabel)) stepsList.push(deepLabel);
+  } else if (openTag !== -1 && closeTag === -1) {
+    const thinkContent = fullAnswer.slice(openTag + 7).trim();
+    thinkingDetail += (thinkingDetail ? '\n' : '') + thinkContent;
+    fullAnswer = fullAnswer.slice(0, openTag);
+    const deepLabel = currentLang === 'zh' ? '深度思考' : 'Deep Thinking';
+    if (!stepsList.includes(deepLabel)) stepsList.push(deepLabel);
+  }
+  console.log('[DEBUG] fullAnswer length:', fullAnswer.length, 'first 100:', fullAnswer.slice(0,100));
+
+  fullAnswer = fullAnswer.trim();
+
+  // Strip non-Chinese prefix only in Chinese mode
+  if (currentLang === 'zh') {
+    const cidx = fullAnswer.search(/[\u4e00-\u9fff]/);
+    if (cidx > 0) {
+      const pre = fullAnswer.slice(0, cidx).trim();
+      if (pre) thinkingDetail += (thinkingDetail ? '\n' : '') + pre;
+      fullAnswer = fullAnswer.slice(cidx);
+    } else if (cidx === -1 && fullAnswer) {
+      thinkingDetail += (thinkingDetail ? '\n' : '') + fullAnswer.trim();
+      fullAnswer = '';
+    }
+  }
+
+  if (!fullAnswer && workflowError) {
+    if (workflowError.includes('429') || workflowError.includes('速率限制')) {
+      fullAnswer = currentLang === 'zh' ? '当前请求过于频繁，请稍后再试。（AI 模型速率限制）' : 'Too many requests. Please try again later. (Rate limited)';
+    } else {
+      fullAnswer = currentLang === 'zh' ? '处理出现问题，请稍后重试。' : 'An error occurred. Please try again later.';
+    }
+  }
+  if (!fullAnswer) fullAnswer = currentLang === 'zh' ? '抱歉，未能获取到回答，请重试。' : 'Sorry, no answer was generated. Please try again.';
+
+  // Render final answer with typing effect
+  // Extract sources from fullAnswer before cleaning
+  const sourceMatches = fullAnswer.match(/【[数据]*来源[：:][^】]*】/g) || [];
+  const cleanedAnswer = cleanAnswer(fullAnswer);
+  let finalStepsHtml = '';
+  if (stepsList.length) {
+    const detailId = 'wd_' + Date.now() + Math.random().toString(36).slice(2,5);
+    finalStepsHtml += '<div class="wf-wrap"><div class="wf-steps">';
+    stepsList.forEach(s => {
+      finalStepsHtml += `<div class="wf-step-row"><span class="wf-icon"><span class="check">✓</span></span><span class="wf-label done">${s}</span></div>`;
+    });
+    finalStepsHtml += '</div>';
+    const detailContent = thinkingDetail || '';
+    const sourcesBlock = sourceMatches.length ? '\n\n' + sourceMatches.join('\n') : '';
+    const fullDetail = detailContent + sourcesBlock;
+    if (fullDetail.trim()) {
+      finalStepsHtml += `<button class="wf-detail-btn" onclick="toggleDetail('${detailId}',this)"><span class="tri">▶</span>${t('thinkDetail')}</button>`;
+      finalStepsHtml += `<div class="wf-detail-body" id="${detailId}">${formatContent(fullDetail)}</div>`;
+    }
+    finalStepsHtml += '</div><div class="wf-divider"></div>';
+  }
+
+  await new Promise(resolve => {
+    const chars = cleanedAnswer.split('');
+    let idx = 0;
+    const answerEl = document.createElement('div');
+    answerEl.className = 'answer-block';
+    bubbleEl.innerHTML = finalStepsHtml;
+    bubbleEl.appendChild(answerEl);
+    const speed = Math.max(5, Math.min(20, 1500 / chars.length));
+    function typeNext() {
+      if (idx >= chars.length) { resolve(); return; }
+      const batch = Math.ceil(3000 / chars.length);
+      const end = Math.min(idx + batch, chars.length);
+      const partial = cleanedAnswer.slice(0, end);
+      answerEl.innerHTML = formatContent(partial) + '<span class="typing-cursor">|</span>';
+      idx = end;
+      scrollBottom();
+      setTimeout(typeNext, speed);
+    }
+    typeNext();
+  });
+
+  bubbleEl.querySelector('.answer-block').innerHTML = formatContent(cleanedAnswer);
+  scrollBottom();
+
+  let stored = fullAnswer;
+  if (stepsList.length || thinkingDetail) {
+    let thinkBlock = stepsList.join('\n');
+    if (thinkingDetail) thinkBlock += '\n---\n' + thinkingDetail;
+    stored = '<think>' + thinkBlock + '</think>\n' + fullAnswer;
+  }
+
+  return stored;
+}
+
+// ===================== UTILS =====================
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    if (!sendBtn.disabled) sendMessage();
+  }
+}
+function autoResize() {
+  msgInput.style.height = 'auto';
+  msgInput.style.height = Math.min(msgInput.scrollHeight, 120) + 'px';
+}
+function scrollBottom() {
+  requestAnimationFrame(() => chatArea.scrollTop = chatArea.scrollHeight);
+}
+
+// ===================== START =====================
+init();
+</script>
+</body>
+</html>
